@@ -56,7 +56,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple, Union
 
-VERSION = "1.16.3"
+VERSION = "1.17.0"
 
 VIDEO_EXT = {".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".wmv", ".flv", ".ts",
              ".m2ts", ".mts", ".mpg", ".mpeg", ".3gp", ".ogv", ".divx", ".vob"}
@@ -3252,6 +3252,10 @@ input[type=range]{accent-color:var(--red);cursor:pointer}
 #player.touch .pctl button svg{width:32px;height:32px;fill:currentColor}
 #player.touch #pskip{top:76px;bottom:auto;right:16px}
 #psubbtn{display:none}
+/* Repeat when on: red with a dot under it, like the music bar */
+#prep.on{color:var(--red)}
+#prep.on::before{content:"";position:absolute;bottom:6px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--red)}
+#player.touch #prep{position:relative}
 /* Computers: big TV-style controls. Title above a thick bar, then a row of large round buttons; the one
    under the mouse (or keyboard focus) turns white and shows its name, like the selected button on a TV */
 #player.desk .ptop{padding:36px 48px;background:linear-gradient(#0008,#0000)}
@@ -3532,6 +3536,7 @@ body.mplay.deskbar #modal{padding-bottom:160px}
       <span class="sp"></span>
       <span id="pmode" class="small"></span>
       <div id="psubw"><select id="psubs" title="Subtitles"></select><button id="psubbtn" tabindex="-1" aria-hidden="true" data-l="Subtitles"></button></div>
+      <button id="prep" title="Repeat (R)">&#8635;</button>
       <button id="pnext" title="Next episode (N)" class="hidden">&#9197;</button>
       <button id="pfs" title="Full screen (F)">&#9974;</button>
     </div>
@@ -3805,7 +3810,8 @@ vid.addEventListener('error',()=>{if(!P.it||!vid.getAttribute('src'))return;spin
   else if(P.mode==='tx'&&P.hevc)hevcFail()
   else msg(S.transcode?'Sorry, this file could not be played.':'Your browser cannot play this format and ffmpeg is not installed on the server.',6000)});
 vid.addEventListener('timeupdate',()=>{const t=cur();adTick(t);if(!P.drag&&P.dur)seekShow(t);ptimeShow(t);$('#ptdur').textContent=fmtT(P.dur);if(Date.now()-P.lastSave>10000)saveProg()});
-vid.addEventListener('ended',async()=>{if(P.mode==='tx'&&P.dur&&cur()<P.dur-30){return}await saveProg(true,true);const n=nextEp(P.it);if(n){msg('Next episode…');playVideo(n,0)}else closePlayer()});
+vid.addEventListener('ended',async()=>{if(P.mode==='tx'&&P.dur&&cur()<P.dur-30){return}await saveProg(true,true);if(P.rep){msg('Repeat');if(P.mode==='tx')loadVid(0);else{vid.currentTime=0;vid.play().catch(()=>{})}return}
+  const n=nextEp(P.it);if(n){msg('Next episode…');playVideo(n,0)}else closePlayer()});
 async function saveProg(force,done){if(!P.it)return;P.lastSave=Date.now();const t=cur();if(!force&&t<5)return;const body={profile:S.profile.id,id:P.it.id,pos:t,dur:P.dur};if(done)body.done=true;
   S.progress[P.it.id]={pos:t,dur:P.dur,done:done||(P.dur&&t>=P.dur*.93),updated:Date.now()/1000};try{await post('/api/progress',body)}catch(e){}}
 function closePlayer(){if(!P.it)return;saveProg(true);P.it=null;clearTimeout(P.adsT);$('#pskip').classList.add('hidden');vid.pause();vid.removeAttribute('src');vid.load();
@@ -3821,7 +3827,8 @@ const VI={play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',pause:
   fs:'<svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg>',
   next:'<svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
   subs:'<svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4H10v-2h10z"/></svg>',
-  back:'<svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg>'};
+  back:'<svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg>',
+  rep:'<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>'};
 function playIcon(){$('#pplay').innerHTML=vid.paused?VI.play:VI.pause;$('#pplay').dataset.l=vid.paused?'Play':'Pause'}
 function muteIcon(){$('#pmute').innerHTML=vid.muted?VI.mute:VI.vol;$('#pmute').dataset.l=vid.muted?'Unmute':'Mute'}
 // the slider's position (and, on phones, the red part of the bar and the time under it)
@@ -3830,7 +3837,7 @@ function seekShow(t){if(!P.dur)return;const f=Math.max(0,Math.min(1,t/P.dur));$(
 if(TOUCH){$('#player').classList.add('touch');$('#pcenter').append($('#prew'),$('#pplay'),$('#pfwd'));
   for(const b of ['#prew','#pplay','#pfwd'])$(b).classList.add('pcbtn');
   $('#prew').innerHTML=VI.rew+'<b>30</b>';$('#pfwd').innerHTML=VI.fwd+'<b>30</b>';$('#prew').title='Back 30 seconds';$('#pfwd').title='Forward 30 seconds';
-  $('#pfs').innerHTML=VI.fs;$('#pnext').innerHTML=VI.next;muteIcon();playIcon();
+  $('#pfs').innerHTML=VI.fs;$('#pnext').innerHTML=VI.next;$('#prep').innerHTML=VI.rep;muteIcon();playIcon();
   // tap the picture to show or hide the controls (pause with the big button)
   vid.onclick=()=>{if(!vid.paused){clearTimeout(P.idleT);$('#player').classList.add('idle')}};
   // the slider: tap anywhere to jump there, or drag
@@ -3844,7 +3851,7 @@ else{vid.onclick=togglePlay;vid.ondblclick=()=>toggleFs();
   // computers: the big TV-style layout (title above the bar, a row of large buttons with names)
   $('#player').classList.add('desk');$('.pbot').prepend($('#ptitle'));$('#pback').innerHTML=VI.back;
   $('#prew').innerHTML='<span class="sk">'+VI.rew+'<b>10</b></span>';$('#pfwd').innerHTML='<span class="sk">'+VI.fwd+'<b>10</b></span>';
-  $('#prew').dataset.l='Back 10s';$('#pfwd').dataset.l='Forward 10s';$('#pnext').dataset.l='Next Episode';$('#pfs').dataset.l='Full screen';
+  $('#prew').dataset.l='Back 10s';$('#pfwd').dataset.l='Forward 10s';$('#pnext').dataset.l='Next Episode';$('#pfs').dataset.l='Full screen';$('#prep').innerHTML=VI.rep;$('#prep').dataset.l='Repeat';
   $('#pfs').innerHTML=VI.fs;$('#pnext').innerHTML=VI.next;$('#psubbtn').innerHTML=VI.subs;muteIcon();playIcon()}
 $('#pplay').onclick=togglePlay;
 $('#prew').onclick=()=>seekTo(cur()-SKIP);$('#pfwd').onclick=()=>seekTo(cur()+SKIP);
@@ -3863,6 +3870,8 @@ function toggleFs(){const d=document,el=$('#player');
   if(vid.webkitEnterFullscreen){try{vid.webkitEnterFullscreen()}catch(e){msg('Full screen works once the video has started')}return}
   msg('This browser does not allow full screen')}
 $('#pfs').onclick=toggleFs;
+// Repeat: when a video ends, start it again from the beginning instead of moving on
+$('#prep').onclick=()=>{P.rep=!P.rep;$('#prep').classList.toggle('on',P.rep);$('#prep').setAttribute('aria-pressed',P.rep);msg(P.rep?'Repeat on':'Repeat off',1200)};
 const HIDE_MS=2000;  // the controls and the title go away this long after you stop moving the mouse
 // show the title (and "Transcoding") for 2 s: when a video starts, when you pause, and when the controls come back
 function showTitle(){const p=$('#player');p.classList.remove('notitle');clearTimeout(P.titleT);P.titleT=setTimeout(()=>p.classList.add('notitle'),HIDE_MS)}
@@ -4072,7 +4081,7 @@ $('#mfshuf').onclick=()=>{$('#mshuf').click();mfInfo()};$('#mfrep').onclick=()=>
 document.addEventListener('keydown',e=>{if(e.target.matches('input[type=search],input[type=text]'))return;
   if(P.it){const k=e.key;if(k===' '||k==='k'){e.preventDefault();togglePlay()}else if(k==='ArrowLeft'){seekTo(cur()-10)}else if(k==='ArrowRight'){seekTo(cur()+10)}
     else if(k==='ArrowUp'){e.preventDefault();vid.volume=Math.min(1,vid.volume+.1)}else if(k==='ArrowDown'){e.preventDefault();vid.volume=Math.max(0,vid.volume-.1)}
-    else if(k==='f')toggleFs();else if(k==='m')$('#pmute').click();else if(k==='n')$('#pnext').click();else if(k==='s'&&!$('#pskip').classList.contains('hidden'))$('#pskipbtn').click();else if(k==='Escape'&&!document.fullscreenElement)closePlayer();poke();return}
+    else if(k==='f')toggleFs();else if(k==='m')$('#pmute').click();else if(k==='n')$('#pnext').click();else if(k==='r')$('#prep').click();else if(k==='s'&&!$('#pskip').classList.contains('hidden'))$('#pskipbtn').click();else if(k==='Escape'&&!document.fullscreenElement)closePlayer();poke();return}
   if(e.key==='Escape'&&MF.open)mfClose();
   else if(e.key==='Escape'&&!$('#modal').classList.contains('hidden'))closeModal();
   else if(e.key===' '&&!$('#mbar').classList.contains('hidden')&&e.target===document.body){e.preventDefault();$('#mplay').click()}
