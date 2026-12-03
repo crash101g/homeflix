@@ -139,7 +139,7 @@ Big **back 30 s · play/pause · forward 30 s** buttons in the middle of the pic
 In a desktop browser the player looks like a TV app: the show and episode in large text above a thick progress bar showing the **time left**, and a row of **big round buttons**. The button under the mouse turns white and shows its name. Point at the speaker for the volume slider.
 
 ### Keyboard-first player
-`Space` play/pause · `←` `→` skip 10s · `↑` `↓` volume · `F` full screen · `M` mute · `N` next episode · `S` skip ad · `Esc` back
+`Space` play/pause · `←` `→` skip 10s · `↑` `↓` volume · `F` full screen · `M` mute · `N` next episode · `R` repeat · `S` skip ad · `Esc` back
 
 ## 🚀 Up and running in 60 seconds
 
